@@ -3,6 +3,8 @@ import os
 from pathlib import Path
 from email.utils import formataddr, parseaddr
 
+import dj_database_url
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 #BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -28,7 +30,10 @@ def _load_dotenv_file(env_path):
             os.environ[key] = value
 
 
-_load_dotenv_file(BASE_DIR / ".env")
+# The checked-in/local .env is useful for development, but must never override
+# Vercel's production environment configuration.
+if not os.environ.get('VERCEL') and not os.environ.get('VERCEL_ENV'):
+    _load_dotenv_file(BASE_DIR / ".env")
 
 
 def _email_address(value, fallback=''):
@@ -47,7 +52,7 @@ def _email_address(value, fallback=''):
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-p(5*+e++5$til$w6mmn-@4tncnpku#c&%vei%ev%3(0b046dio')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True').lower() == 'true'
+DEBUG = os.environ.get('DEBUG', 'False').lower() == 'true'
 
 # Render terminates TLS before forwarding requests to Django. These settings
 # keep canonical URLs HTTPS and prevent redirect loops behind Cloudflare.
@@ -133,13 +138,20 @@ WSGI_APPLICATION = 'zaskotech.wsgi.application'
 
 
 # Database
-# https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-
+# Vercel/Postgres integrations may expose DATABASE_URL, POSTGRES_URL, or
+# POSTGRES_PRISMA_URL. SQLite is intentionally retained only as a local
+# development fallback because Vercel's filesystem is not a writable database.
+DATABASE_URL = (
+    os.environ.get('DATABASE_URL')
+    or os.environ.get('POSTGRES_URL')
+    or os.environ.get('POSTGRES_PRISMA_URL')
+)
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': dj_database_url.config(
+        default=DATABASE_URL or f'sqlite:///{BASE_DIR / "db.sqlite3"}',
+        conn_max_age=600,
+        ssl_require=not DEBUG,
+    )
 }
 
 

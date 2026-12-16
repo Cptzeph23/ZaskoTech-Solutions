@@ -9,6 +9,7 @@ from datetime import time as time_cls
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
+from django.db import OperationalError, transaction
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -247,19 +248,28 @@ def booking(request):
         email_body = '\n'.join([line for line in details if line is not None])
 
         try:
-            booking_request = BookingRequest.objects.create(
-                name=name,
-                email=email,
-                company=company,
-                phone=phone,
-                service=service,
-                project_type=project_type,
-                preferred_date=requested_date,
-                preferred_time=requested_time,
-                budget=budget,
-                preferred_contact=preferred_contact,
-                message=message,
-                consent=bool(consent),
+            with transaction.atomic():
+                booking_request = BookingRequest.objects.create(
+                    name=name,
+                    email=email,
+                    company=company,
+                    phone=phone,
+                    service=service,
+                    project_type=project_type,
+                    preferred_date=requested_date,
+                    preferred_time=requested_time,
+                    budget=budget,
+                    preferred_contact=preferred_contact,
+                    message=message,
+                    consent=bool(consent),
+                )
+        except OperationalError:
+            logger.exception(
+                'Booking database write failed. Check DATABASE_URL and run migrations.'
+            )
+            return HttpResponse(
+                'We could not save your booking because the booking database is unavailable. Please try again shortly.',
+                status=503,
             )
         except Exception:
             logger.exception('Failed to save booking request.')
