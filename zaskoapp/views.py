@@ -3,7 +3,7 @@ import threading
 import json
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import date, datetime
 from datetime import time as time_cls
 
 from django.conf import settings
