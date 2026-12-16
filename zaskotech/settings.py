@@ -141,10 +141,15 @@ WSGI_APPLICATION = 'zaskotech.wsgi.application'
 # Vercel/Postgres integrations may expose DATABASE_URL, POSTGRES_URL, or
 # POSTGRES_PRISMA_URL. SQLite is intentionally retained only as a local
 # development fallback because Vercel's filesystem is not a writable database.
+def _clean_database_url(value):
+    """Remove whitespace/outer quotes commonly copied into deployment vars."""
+    return (value or '').strip().strip('"').strip("'")
+
+
 DATABASE_URL = (
-    os.environ.get('DATABASE_URL')
-    or os.environ.get('POSTGRES_URL')
-    or os.environ.get('POSTGRES_PRISMA_URL')
+    _clean_database_url(os.environ.get('DATABASE_URL'))
+    or _clean_database_url(os.environ.get('POSTGRES_URL'))
+    or _clean_database_url(os.environ.get('POSTGRES_PRISMA_URL'))
 )
 if DATABASE_URL:
     DATABASES = {
